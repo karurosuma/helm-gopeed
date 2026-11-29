@@ -14,6 +14,7 @@ Helm chart for [Gopeed](https://gopeed.com), the open-source download manager. I
 - Helm 3.6+
 - Permission to create a cluster-scoped PersistentVolume when `persistence.downloads.type` is `nfs`
 - The cluster can pull `python:3.12-alpine` if the configure Job is enabled (it is by default)
+- Gateway API CRDs (`gateway.networking.k8s.io/v1`) if `httpRoute.enabled` is true
 
 ## Install
 
@@ -47,6 +48,34 @@ server:
 ```
 
 Password and token are stored in a Secret and injected as `GOPEED_PASSWORD` / `GOPEED_APITOKEN`. Do not put quotes around them when using `--set`.
+
+## Gateway API HTTPRoute
+
+Requires a Gateway that accepts routes from this namespace. `backendRefs` always target this release's Service port. An empty `rules` list becomes one `PathPrefix` `/` match.
+
+```yaml
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: envoy
+      namespace: envoy-gateway-system
+      sectionName: https
+  hostnames:
+    - gopeed.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              - name: X-Forwarded-Prefix
+                value: /
+```
+
+`filters`, `timeouts`, and `sessionPersistence` on each rule are copied through as Gateway API fields. `ingress` and `httpRoute` can both be enabled.
 
 ## Downloads on NFS
 
@@ -196,3 +225,5 @@ The NFS volume's reclaim policy is `Retain`. Helm deletes the PersistentVolume o
 | `persistence.storage.size` | `1Gi` | Per-pod config claim |
 | `btService.enabled` | `false` | Extra Service for the BT listen port |
 | `ingress.enabled` | `false` | Ingress for the web UI |
+| `httpRoute.enabled` | `false` | Gateway API HTTPRoute for the web UI |
+| `httpRoute.parentRefs` | `[]` | Gateways this route attaches to |

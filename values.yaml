@@ -47,6 +47,33 @@ ingress:
           pathType: Prefix
   tls: []
 
+# Gateway API HTTPRoute (gateway.networking.k8s.io/v1).
+# The cluster must have the Gateway API CRDs and a Gateway that allows this route.
+httpRoute:
+  enabled: false
+  annotations: {}
+  labels: {}
+  # Required when enabled. namespace empty means the Gateway is in this release's namespace.
+  parentRefs: []
+  # - name: envoy
+  #   namespace: envoy-gateway-system
+  #   sectionName: https
+  #   kind: Gateway
+  #   group: gateway.networking.k8s.io
+  #   port: 443
+  hostnames: []
+  # - gopeed.example.com
+  # Empty rules become a single PathPrefix "/" match. backendRefs always point at this Service.
+  rules: []
+  # - matches:
+  #     - path:
+  #         type: PathPrefix
+  #         value: /
+  #   filters: []
+  #   timeouts: {}
+  # Backend weight on every rule. Leave unset to omit the field.
+  weight: null
+
 resources:
   limits:
     cpu: 500m

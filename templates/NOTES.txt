@@ -12,6 +12,13 @@ A post-install/post-upgrade Job applies download settings and extensions:
 
   kubectl -n {{ .Release.Namespace }} logs job/{{ include "gopeed.fullname" . }}-configure
 {{- end }}
+{{- if .Values.httpRoute.enabled }}
+
+HTTPRoute {{ include "gopeed.fullname" . }} is attached to:
+{{- range .Values.httpRoute.parentRefs }}
+  - {{ .name }}{{ if .namespace }} (namespace {{ .namespace }}){{ end }}{{ if .sectionName }} section {{ .sectionName }}{{ end }}
+{{- end }}
+{{- end }}
 {{- if not (or (include "gopeed.server.password" .) (include "gopeed.server.apiToken" .)) }}
 
 No password or API token is set. Do not expose this Service on a public network until server.password or server.apiToken is set.
