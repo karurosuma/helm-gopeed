@@ -207,10 +207,21 @@ persistence:
       volumeName: ""
   storage:
     enabled: true
+    # pvc: volumeClaimTemplate. nfs: static PersistentVolume + claim. existingClaim skips both.
+    type: pvc
     storageClass: ""
     accessMode: ReadWriteOnce
     size: 1Gi
     existingClaim: ""
+    nfs:
+      server: ""
+      path: ""
+      readOnly: false
+      reclaimPolicy: Retain
+      storageClassName: ""
+      accessMode: ReadWriteMany
+      mountOptions: []
+      volumeName: ""
 
 nodeSelector: {}
 tolerations: []

@@ -53,3 +53,52 @@ spec:
     requests:
       storage: {{ .Values.persistence.downloads.size }}
 {{- end }}
+{{- if and .Values.persistence.storage.enabled (eq .Values.persistence.storage.type "nfs") .Values.persistence.storage.existingClaim }}
+{{- fail "persistence.storage.type=nfs cannot be combined with persistence.storage.existingClaim" }}
+{{- end }}
+{{- if and .Values.persistence.storage.enabled (eq .Values.persistence.storage.type "nfs") (not .Values.persistence.storage.existingClaim) }}
+{{- if or (not .Values.persistence.storage.nfs.server) (not .Values.persistence.storage.nfs.path) }}
+{{- fail "persistence.storage.type=nfs requires persistence.storage.nfs.server and persistence.storage.nfs.path, and cannot be combined with existingClaim" }}
+{{- end }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ include "gopeed.storage.pvName" . }}
+  labels:
+    {{- include "gopeed.labels" . | nindent 4 }}
+spec:
+  capacity:
+    storage: {{ .Values.persistence.storage.size }}
+  accessModes:
+    - {{ .Values.persistence.storage.nfs.accessMode | default "ReadWriteMany" }}
+  persistentVolumeReclaimPolicy: {{ .Values.persistence.storage.nfs.reclaimPolicy | default "Retain" }}
+  storageClassName: {{ .Values.persistence.storage.nfs.storageClassName | quote }}
+  {{- with .Values.persistence.storage.nfs.mountOptions }}
+  mountOptions:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  claimRef:
+    kind: PersistentVolumeClaim
+    namespace: {{ .Release.Namespace }}
+    name: {{ include "gopeed.storage.claimName" . }}
+  nfs:
+    server: {{ .Values.persistence.storage.nfs.server | quote }}
+    path: {{ .Values.persistence.storage.nfs.path | quote }}
+    readOnly: {{ .Values.persistence.storage.nfs.readOnly }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "gopeed.storage.claimName" . }}
+  labels:
+    {{- include "gopeed.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - {{ .Values.persistence.storage.nfs.accessMode | default "ReadWriteMany" }}
+  storageClassName: {{ .Values.persistence.storage.nfs.storageClassName | quote }}
+  volumeName: {{ include "gopeed.storage.pvName" . }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.storage.size }}
+{{- end }}

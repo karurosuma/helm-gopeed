@@ -3,7 +3,7 @@
 Helm chart for [Gopeed](https://gopeed.com), the open-source download manager. It runs the official `liwei2633/gopeed` image as a **StatefulSet**.
 
 - Web UI on port 9999
-- Per-pod storage via `volumeClaimTemplates` (`/app/storage`)
+- Per-pod storage via `volumeClaimTemplates`, or a static NFS PersistentVolume (`/app/storage`)
 - Downloads volume as a dynamic PVC, an existing claim, or a static **NFS PersistentVolume**
 - App settings (download dir, protocols, proxy, webhooks, categories, ...) applied by a post-install/post-upgrade Job
 - Extensions installed from Git URLs by that same Job
@@ -97,6 +97,27 @@ persistence:
 This creates a PersistentVolume (`nfs`) and a claim bound to it with `storageClassName: ""`. The NFS export must allow the node IPs to write. The image entrypoint `chown`s `/app` as root; root-squash exports can reject that. Either disable root squash for this export or set `env.PUID` / `env.PGID` to a uid the export already maps.
 
 `type: pvc` (the default) creates only a claim and uses the cluster's default StorageClass. `existingClaim` mounts a claim you already created and does not render a PV.
+
+## Storage on NFS
+
+`/app/storage` holds the Gopeed database. The same static-PV pattern is available here. With `type: nfs` the chart does **not** use `volumeClaimTemplates`; it creates a PersistentVolume and a claim, then mounts that claim.
+
+```yaml
+persistence:
+  storage:
+    enabled: true
+    type: nfs
+    size: 1Gi
+    nfs:
+      server: nfs.lan
+      path: /export/gopeed/storage
+      accessMode: ReadWriteMany
+      reclaimPolicy: Retain
+      mountOptions:
+        - nfsvers=4.1
+```
+
+`type: nfs` cannot be combined with `existingClaim`. Switching an already-installed release from `volumeClaimTemplates` to NFS is not an in-place change: the StatefulSet template is immutable. Uninstall, or delete and recreate the StatefulSet, after the database files are on the NFS export.
 
 ## App settings
 
@@ -192,10 +213,10 @@ Disable the Job with `configureJob.enabled: false`. Download settings and extens
 
 | Volume | Mount | Backing |
 | --- | --- | --- |
-| `storage` | `/app/storage` | `volumeClaimTemplates` (one claim per pod) |
+| `storage` | `/app/storage` | volumeClaimTemplate, NFS PV, existing claim, or emptyDir |
 | `downloads` | `/app/Downloads` | PVC, NFS PV, existing claim, or emptyDir |
 
-`volumeClaimTemplates` cannot be changed after install. Keep `replicaCount: 1` unless you intend separate Gopeed instances. Replicas do not share the database; an NFS downloads volume is the only shared disk.
+`volumeClaimTemplates` cannot be changed after install. Keep `replicaCount: 1` unless you intend separate Gopeed instances. Replicas do not share the database; an NFS downloads volume is the only shared disk. NFS storage is one claim for the release, not one per pod.
 
 ## Uninstall
 
@@ -222,7 +243,9 @@ The NFS volume's reclaim policy is `Retain`. Helm deletes the PersistentVolume o
 | `configureJob.enabled` | `true` | Run the settings/extension Job |
 | `persistence.downloads.type` | `pvc` | `pvc`, `nfs`, or use `existingClaim` |
 | `persistence.downloads.nfs.server` / `path` | empty | NFS server and export |
-| `persistence.storage.size` | `1Gi` | Per-pod config claim |
+| `persistence.storage.size` | `1Gi` | Config claim size |
+| `persistence.storage.type` | `pvc` | `pvc` (volumeClaimTemplate), `nfs`, or `existingClaim` |
+| `persistence.storage.nfs.server` / `path` | empty | NFS server and export for `/app/storage` |
 | `btService.enabled` | `false` | Extra Service for the BT listen port |
 | `ingress.enabled` | `false` | Ingress for the web UI |
 | `httpRoute.enabled` | `false` | Gateway API HTTPRoute for the web UI |

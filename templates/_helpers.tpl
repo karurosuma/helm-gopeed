@@ -97,6 +97,22 @@ true
 {{- end -}}
 {{- end }}
 
+{{- define "gopeed.storage.claimName" -}}
+{{- if .Values.persistence.storage.existingClaim -}}
+{{- .Values.persistence.storage.existingClaim -}}
+{{- else -}}
+{{- printf "%s-storage" (include "gopeed.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end }}
+
+{{- define "gopeed.storage.pvName" -}}
+{{- if .Values.persistence.storage.nfs.volumeName -}}
+{{- .Values.persistence.storage.nfs.volumeName | trunc 253 | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-%s-storage" .Release.Namespace (include "gopeed.fullname" .) | trunc 253 | trimSuffix "-" -}}
+{{- end -}}
+{{- end }}
+
 {{- define "gopeed.bt.listenPort" -}}
 {{- $bt := dict -}}
 {{- if and .Values.download .Values.download.protocol .Values.download.protocol.bt -}}

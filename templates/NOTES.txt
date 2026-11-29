@@ -5,7 +5,7 @@ Gopeed is a StatefulSet. The web UI listens on port {{ include "gopeed.server.po
 Then open http://127.0.0.1:{{ .Values.service.port }}
 
 Downloads volume: {{ if not .Values.persistence.downloads.enabled }}emptyDir{{ else if .Values.persistence.downloads.existingClaim }}existing claim {{ .Values.persistence.downloads.existingClaim }}{{ else if eq .Values.persistence.downloads.type "nfs" }}NFS {{ .Values.persistence.downloads.nfs.server }}:{{ .Values.persistence.downloads.nfs.path }}{{ else }}PVC {{ include "gopeed.downloads.claimName" . }}{{ end }}
-Storage: {{ if .Values.persistence.storage.existingClaim }}existing claim {{ .Values.persistence.storage.existingClaim }}{{ else if .Values.persistence.storage.enabled }}volumeClaimTemplate {{ .Values.persistence.storage.size }}{{ else }}emptyDir{{ end }}
+Storage: {{ if .Values.persistence.storage.existingClaim }}existing claim {{ .Values.persistence.storage.existingClaim }}{{ else if and .Values.persistence.storage.enabled (eq .Values.persistence.storage.type "nfs") }}NFS {{ .Values.persistence.storage.nfs.server }}:{{ .Values.persistence.storage.nfs.path }}{{ else if .Values.persistence.storage.enabled }}volumeClaimTemplate {{ .Values.persistence.storage.size }}{{ else }}emptyDir{{ end }}
 {{- if include "gopeed.configure.enabled" . }}
 
 A post-install/post-upgrade Job applies download settings and extensions:

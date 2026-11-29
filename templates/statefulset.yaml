@@ -135,13 +135,13 @@ spec:
           persistentVolumeClaim:
             claimName: {{ include "gopeed.downloads.claimName" . }}
           {{- end }}
-        {{- if or (not .Values.persistence.storage.enabled) .Values.persistence.storage.existingClaim }}
+        {{- if or (not .Values.persistence.storage.enabled) .Values.persistence.storage.existingClaim (eq .Values.persistence.storage.type "nfs") }}
         - name: storage
-          {{- if .Values.persistence.storage.existingClaim }}
-          persistentVolumeClaim:
-            claimName: {{ .Values.persistence.storage.existingClaim }}
-          {{- else }}
+          {{- if not .Values.persistence.storage.enabled }}
           emptyDir: {}
+          {{- else }}
+          persistentVolumeClaim:
+            claimName: {{ include "gopeed.storage.claimName" . }}
           {{- end }}
         {{- end }}
       {{- with .Values.nodeSelector }}
@@ -156,7 +156,7 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-  {{- if and .Values.persistence.storage.enabled (not .Values.persistence.storage.existingClaim) }}
+  {{- if and .Values.persistence.storage.enabled (not .Values.persistence.storage.existingClaim) (ne .Values.persistence.storage.type "nfs") }}
   volumeClaimTemplates:
     - metadata:
         name: storage
