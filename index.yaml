@@ -1,0 +1,88 @@
+apiVersion: v1
+entries:
+  gopeed:
+  - apiVersion: v2
+    appVersion: 2.0.0
+    created: "2026-11-29T11:40:21.544865383Z"
+    description: A Helm chart for Gopeed Modern Download Manager
+    digest: bb0df73353a9620b6f9136f0bf7702880019cb38e2e1e7b1f2d1d2c834a53a79
+    home: https://gopeed.com
+    keywords:
+    - gopeed
+    - download
+    - torrent
+    - downloader
+    kubeVersion: '>=1.21.0-0'
+    maintainers:
+    - name: Gopeed Community
+    name: gopeed
+    sources:
+    - https://github.com/GopeedLab/gopeed
+    type: application
+    urls:
+    - https://karurosuma.github.io/helm-gopeed/gopeed-0.5.0.tgz
+    version: 0.5.0
+  - apiVersion: v2
+    appVersion: 2.0.0
+    created: "2026-11-29T11:40:21.544229097Z"
+    description: A Helm chart for Gopeed Modern Download Manager
+    digest: 5bb6fe9e11174e56d11a96e70274f9f6a0b6636d8cce2ba068517b5b36a0a92d
+    home: https://gopeed.com
+    keywords:
+    - gopeed
+    - download
+    - torrent
+    - downloader
+    kubeVersion: '>=1.21.0-0'
+    maintainers:
+    - name: Gopeed Community
+    name: gopeed
+    sources:
+    - https://github.com/GopeedLab/gopeed
+    type: application
+    urls:
+    - https://karurosuma.github.io/helm-gopeed/gopeed-0.4.0.tgz
+    version: 0.4.0
+  - apiVersion: v2
+    appVersion: 2.0.0
+    created: "2026-11-29T11:40:21.543575428Z"
+    description: A Helm chart for Gopeed Modern Download Manager
+    digest: 9af2200e9bf296927e88ae4d61a9fe88064eb338c233df535497a0369e8e5364
+    home: https://gopeed.com
+    keywords:
+    - gopeed
+    - download
+    - torrent
+    - downloader
+    kubeVersion: '>=1.21.0-0'
+    maintainers:
+    - name: Gopeed Community
+    name: gopeed
+    sources:
+    - https://github.com/GopeedLab/gopeed
+    type: application
+    urls:
+    - https://karurosuma.github.io/helm-gopeed/gopeed-0.3.0.tgz
+    version: 0.3.0
+  - apiVersion: v2
+    appVersion: 2.0.0
+    created: "2026-11-29T11:40:21.542851968Z"
+    description: A Helm chart for Gopeed Modern Download Manager
+    digest: 11c1fb1d53756c18bab49b89fa8ae9191533bb66ad7d27a261412999208ffd01
+    home: https://gopeed.com
+    keywords:
+    - gopeed
+    - download
+    - torrent
+    - downloader
+    kubeVersion: '>=1.21.0-0'
+    maintainers:
+    - name: Gopeed Community
+    name: gopeed
+    sources:
+    - https://github.com/GopeedLab/gopeed
+    type: application
+    urls:
+    - https://karurosuma.github.io/helm-gopeed/gopeed-0.2.0.tgz
+    version: 0.2.0
+generated: "2026-11-29T11:40:21.541307935Z"
