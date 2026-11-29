@@ -1,0 +1,50 @@
+name: Publish Helm repository
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Chart.yaml
+      - values.yaml
+      - templates/**
+      - README.md
+      - .github/workflows/publish-helm-repo.yml
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+
+      - name: Package chart
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/charts
+          git fetch origin gh-pages || true
+          if git rev-parse --verify origin/gh-pages >/dev/null 2>&1; then
+            git archive origin/gh-pages | tar -x -C /tmp/charts
+            rm -f /tmp/charts/index.yaml
+          fi
+          helm package . --destination /tmp/charts
+          helm repo index /tmp/charts --url https://karurosuma.github.io/helm-gopeed
+
+      - name: Publish gh-pages
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan gh-pages-build
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/charts/index.yaml /tmp/charts/*.tgz .
+          git add index.yaml ./*.tgz
+          git commit -m "Publish Helm repository"
+          git push --force origin HEAD:gh-pages

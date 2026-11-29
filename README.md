@@ -17,8 +17,18 @@ Helm chart for [Gopeed](https://gopeed.com), the open-source download manager. I
 
 ## Install
 
+From the Helm repository:
+
 ```bash
-helm install gopeed ./gopeed-helm -n media --create-namespace
+helm repo add gopeed https://karurosuma.github.io/helm-gopeed
+helm repo update
+helm install gopeed gopeed/gopeed -n media --create-namespace
+```
+
+From this Git checkout (chart source on `main`):
+
+```bash
+helm install gopeed . -n media --create-namespace
 ```
 
 ```bash
