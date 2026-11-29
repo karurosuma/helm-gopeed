@@ -1,0 +1,55 @@
+{{- if and .Values.persistence.downloads.enabled (not .Values.persistence.downloads.existingClaim) }}
+{{- if and (eq .Values.persistence.downloads.type "nfs") (or .Values.persistence.downloads.existingClaim (not .Values.persistence.downloads.nfs.server) (not .Values.persistence.downloads.nfs.path)) }}
+{{- fail "persistence.downloads.type=nfs requires persistence.downloads.nfs.server and persistence.downloads.nfs.path, and cannot be combined with existingClaim" }}
+{{- end }}
+{{- if eq .Values.persistence.downloads.type "nfs" }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ include "gopeed.downloads.pvName" . }}
+  labels:
+    {{- include "gopeed.labels" . | nindent 4 }}
+spec:
+  capacity:
+    storage: {{ .Values.persistence.downloads.size }}
+  accessModes:
+    - {{ .Values.persistence.downloads.nfs.accessMode | default "ReadWriteMany" }}
+  persistentVolumeReclaimPolicy: {{ .Values.persistence.downloads.nfs.reclaimPolicy | default "Retain" }}
+  storageClassName: {{ .Values.persistence.downloads.nfs.storageClassName | quote }}
+  {{- with .Values.persistence.downloads.nfs.mountOptions }}
+  mountOptions:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  claimRef:
+    kind: PersistentVolumeClaim
+    namespace: {{ .Release.Namespace }}
+    name: {{ include "gopeed.downloads.claimName" . }}
+  nfs:
+    server: {{ .Values.persistence.downloads.nfs.server | quote }}
+    path: {{ .Values.persistence.downloads.nfs.path | quote }}
+    readOnly: {{ .Values.persistence.downloads.nfs.readOnly }}
+---
+{{- end }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "gopeed.downloads.claimName" . }}
+  labels:
+    {{- include "gopeed.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    {{- if eq .Values.persistence.downloads.type "nfs" }}
+    - {{ .Values.persistence.downloads.nfs.accessMode | default "ReadWriteMany" }}
+    {{- else }}
+    - {{ .Values.persistence.downloads.accessMode }}
+    {{- end }}
+  {{- if eq .Values.persistence.downloads.type "nfs" }}
+  storageClassName: {{ .Values.persistence.downloads.nfs.storageClassName | quote }}
+  volumeName: {{ include "gopeed.downloads.pvName" . }}
+  {{- else if .Values.persistence.downloads.storageClass }}
+  storageClassName: {{ .Values.persistence.downloads.storageClass | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.downloads.size }}
+{{- end }}

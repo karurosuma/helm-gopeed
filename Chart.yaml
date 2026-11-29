@@ -1,0 +1,17 @@
+apiVersion: v2
+name: gopeed
+description: A Helm chart for Gopeed Modern Download Manager
+type: application
+version: 0.2.0
+appVersion: "2.0.0"
+keywords:
+  - gopeed
+  - download
+  - torrent
+  - downloader
+home: https://gopeed.com
+sources:
+  - https://github.com/GopeedLab/gopeed
+maintainers:
+  - name: Gopeed Community
+kubeVersion: ">=1.21.0-0"

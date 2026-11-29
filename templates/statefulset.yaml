@@ -1,0 +1,174 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "gopeed.fullname" . }}
+  labels:
+    {{- include "gopeed.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ include "gopeed.headlessName" . }}
+  replicas: {{ .Values.replicaCount }}
+  podManagementPolicy: OrderedReady
+  selector:
+    matchLabels:
+      {{- include "gopeed.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/download-config: {{ include "gopeed.downloadConfig" . | sha256sum }}
+        checksum/server: {{ printf "%s|%s|%s|%s" (include "gopeed.server.address" .) (include "gopeed.server.port" .) (include "gopeed.server.username" .) (include "gopeed.server.apiToken" .) | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "gopeed.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "gopeed.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ .Chart.Name }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ include "gopeed.server.port" . }}
+              protocol: TCP
+            {{- $btPort := include "gopeed.bt.listenPort" . | int }}
+            {{- if gt $btPort 0 }}
+            - name: bt-tcp
+              containerPort: {{ $btPort }}
+              protocol: TCP
+            - name: bt-udp
+              containerPort: {{ $btPort }}
+              protocol: UDP
+            {{- end }}
+          env:
+            - name: PUID
+              value: {{ .Values.env.PUID | default "0" | quote }}
+            - name: PGID
+              value: {{ .Values.env.PGID | default "0" | quote }}
+            - name: UMASK
+              value: {{ .Values.env.UMASK | default "022" | quote }}
+            - name: GOPEED_ADDRESS
+              value: {{ include "gopeed.server.address" . | quote }}
+            - name: GOPEED_PORT
+              value: {{ include "gopeed.server.port" . | quote }}
+            - name: GOPEED_STORAGEDIR
+              value: /app/storage
+            {{- if include "gopeed.server.username" . }}
+            - name: GOPEED_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gopeed.secretName" . }}
+                  key: username
+            {{- end }}
+            {{- if include "gopeed.server.password" . }}
+            - name: GOPEED_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gopeed.secretName" . }}
+                  key: password
+            {{- end }}
+            {{- if include "gopeed.server.apiToken" . }}
+            - name: GOPEED_APITOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gopeed.secretName" . }}
+                  key: apiToken
+            {{- end }}
+            {{- if .Values.server.whiteDownloadDirs }}
+            - name: GOPEED_WHITEDOWNLOADDIRS
+              value: {{ join "," .Values.server.whiteDownloadDirs | quote }}
+            {{- else if .Values.env.GOPEED_WHITEDOWNLOADDIRS }}
+            - name: GOPEED_WHITEDOWNLOADDIRS
+              value: {{ .Values.env.GOPEED_WHITEDOWNLOADDIRS | quote }}
+            {{- end }}
+            {{- $skip := list "PUID" "PGID" "UMASK" "GOPEED_ADDRESS" "GOPEED_PORT" "GOPEED_USERNAME" "GOPEED_PASSWORD" "GOPEED_APITOKEN" "GOPEED_STORAGEDIR" "GOPEED_WHITEDOWNLOADDIRS" "GOPEED_DOWNLOADCONFIG" }}
+            {{- range $key, $value := .Values.env }}
+            {{- if not (has $key $skip) }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- end }}
+            {{- range $key, $value := .Values.server.extraEnv }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 20
+            failureThreshold: 6
+          volumeMounts:
+            - name: downloads
+              mountPath: /app/Downloads
+            - name: storage
+              mountPath: /app/storage
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: downloads
+          {{- if not .Values.persistence.downloads.enabled }}
+          emptyDir: {}
+          {{- else }}
+          persistentVolumeClaim:
+            claimName: {{ include "gopeed.downloads.claimName" . }}
+          {{- end }}
+        {{- if or (not .Values.persistence.storage.enabled) .Values.persistence.storage.existingClaim }}
+        - name: storage
+          {{- if .Values.persistence.storage.existingClaim }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.storage.existingClaim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if and .Values.persistence.storage.enabled (not .Values.persistence.storage.existingClaim) }}
+  volumeClaimTemplates:
+    - metadata:
+        name: storage
+        labels:
+          {{- include "gopeed.labels" . | nindent 10 }}
+      spec:
+        accessModes:
+          - {{ .Values.persistence.storage.accessMode }}
+        {{- if .Values.persistence.storage.storageClass }}
+        storageClassName: {{ .Values.persistence.storage.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.storage.size }}
+  {{- end }}

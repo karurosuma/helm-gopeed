@@ -1,0 +1,32 @@
+{{- $btPort := include "gopeed.bt.listenPort" . | int }}
+{{- if and .Values.btService.enabled (gt $btPort 0) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gopeed.fullname" . }}-bt
+  labels:
+    {{- include "gopeed.labels" . | nindent 4 }}
+  {{- with .Values.btService.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.btService.type }}
+  ports:
+    - port: {{ .Values.btService.port }}
+      targetPort: bt-tcp
+      protocol: TCP
+      name: bt-tcp
+      {{- if and (eq .Values.btService.type "NodePort") .Values.btService.nodePort }}
+      nodePort: {{ .Values.btService.nodePort }}
+      {{- end }}
+    - port: {{ .Values.btService.port }}
+      targetPort: bt-udp
+      protocol: UDP
+      name: bt-udp
+      {{- if and (eq .Values.btService.type "NodePort") .Values.btService.nodePort }}
+      nodePort: {{ .Values.btService.nodePort }}
+      {{- end }}
+  selector:
+    {{- include "gopeed.selectorLabels" . | nindent 4 }}
+{{- end }}

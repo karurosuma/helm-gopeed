@@ -1,0 +1,190 @@
+# Default values for gopeed.
+
+replicaCount: 1
+
+image:
+  repository: liwei2633/gopeed
+  pullPolicy: IfNotPresent
+  tag: "latest"
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+podSecurityContext: {}
+  # fsGroup: 1000
+
+securityContext: {}
+
+service:
+  type: ClusterIP
+  port: 9999
+  annotations: {}
+
+# BitTorrent listen port. Set this together with download.protocol.bt.listenPort.
+btService:
+  enabled: false
+  type: ClusterIP
+  port: 6881
+  nodePort: null
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: gopeed.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+# Process identity inside the image entrypoint (su-exec).
+env:
+  PUID: "0"
+  PGID: "0"
+  UMASK: "022"
+
+# Web server settings. Mapped to GOPEED_* environment variables.
+# Password and API token are stored in a Secret.
+server:
+  address: "0.0.0.0"
+  port: 9999
+  username: ""
+  password: ""
+  apiToken: ""
+  # Empty list means no download-directory whitelist.
+  whiteDownloadDirs: []
+  # Optional extra GOPEED_* or other env vars. Do not repeat keys set above.
+  extraEnv: {}
+
+# DownloaderStoreConfig. Non-empty values are deep-merged over the live
+# config after install and upgrade (GET /api/v1/config, merge, PUT).
+# On first boot they are also passed as GOPEED_DOWNLOADCONFIG.
+# `config` is a raw object merged last, so it can set any field the app accepts.
+download:
+  downloadDir: "/app/Downloads"
+  maxRunning: 0
+  # autoStartTasks: true
+  # autoDeleteMissingFileTasks: false
+  # autoCategorize: false
+  protocol:
+    http: {}
+    #  connections: 16
+    #  userAgent: ""
+    #  useServerCtime: false
+    #  maxRetries: 5
+    bt: {}
+    #  listenPort: 6881
+    #  autoUpdateTrackers: true
+    #  trackerSubscribeUrls: []
+    #  customTrackers: []
+    #  seedKeep: false
+    #  seedRatio: 1.0
+    #  seedTime: 0
+    #  disableDht: false
+    #  disablePex: false
+    hls: {}
+    #  segmentConnections: 8
+    #  maxRetries: 5
+    #  timeoutSeconds: 30
+    #  prefetchContentLength: false
+    ftp: {}
+  proxy: {}
+  #  enable: false
+  #  system: false
+  #  scheme: http
+  #  host: "proxy:3128"
+  #  usr: ""
+  #  pwd: ""
+  webhook: {}
+  #  enable: false
+  #  urls: []
+  script: {}
+  #  enable: false
+  #  paths: []
+  autoTorrent: {}
+  #  enable: false
+  #  deleteAfterDownload: false
+  archive: {}
+  #  autoExtract: false
+  #  deleteAfterExtract: false
+  githubMirror: {}
+  #  enabled: false
+  #  mirrors: []
+  categories: []
+  extra: {}
+  # Raw DownloaderStoreConfig merged last.
+  config: {}
+
+# Git extensions installed via POST /api/v1/extensions after the pod is ready.
+# `directory` is appended as the URL fragment Gopeed uses for monorepos.
+# `settings` is PUT to /api/v1/extensions/{identity}/settings after install.
+extensions: []
+#  - name: github-release
+#    url: https://github.com/GopeedLab/gopeed-extension-samples
+#    directory: github-release-sample
+#    devMode: false
+#    identity: ""
+#    settings: {}
+
+extensionsFailOnError: true
+
+configureJob:
+  enabled: true
+  image:
+    repository: python
+    tag: "3.12-alpine"
+    pullPolicy: IfNotPresent
+  attempts: 60
+  intervalSeconds: 5
+  backoffLimit: 6
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 86400
+  resources: {}
+
+persistence:
+  downloads:
+    enabled: true
+    # pvc: dynamic claim. nfs: static PersistentVolume + claim. existingClaim skips both.
+    type: pvc
+    storageClass: ""
+    accessMode: ReadWriteOnce
+    size: 50Gi
+    existingClaim: ""
+    nfs:
+      server: ""
+      path: ""
+      readOnly: false
+      reclaimPolicy: Retain
+      # Explicit empty storageClassName binds this claim only to the chart PV.
+      storageClassName: ""
+      accessMode: ReadWriteMany
+      mountOptions: []
+      volumeName: ""
+  storage:
+    enabled: true
+    storageClass: ""
+    accessMode: ReadWriteOnce
+    size: 1Gi
+    existingClaim: ""
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

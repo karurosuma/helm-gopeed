@@ -1,0 +1,74 @@
+{{- if include "gopeed.configure.enabled" . }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "gopeed.fullname" . }}-configure
+  labels:
+    {{- include "gopeed.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "10"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: {{ .Values.configureJob.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.configureJob.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: {{ .Values.configureJob.ttlSecondsAfterFinished }}
+  template:
+    metadata:
+      labels:
+        {{- include "gopeed.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: configure
+    spec:
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: configure
+          image: "{{ .Values.configureJob.image.repository }}:{{ .Values.configureJob.image.tag }}"
+          imagePullPolicy: {{ .Values.configureJob.image.pullPolicy }}
+          command: ["python", "/config/configure.py"]
+          env:
+            - name: GOPEED_URL
+              value: "http://{{ include "gopeed.fullname" . }}:{{ .Values.service.port }}"
+            - name: EXTENSIONS_FAIL_ON_ERROR
+              value: {{ .Values.extensionsFailOnError | quote }}
+            - name: CONFIGURE_ATTEMPTS
+              value: {{ .Values.configureJob.attempts | quote }}
+            - name: CONFIGURE_INTERVAL
+              value: {{ .Values.configureJob.intervalSeconds | quote }}
+            {{- if include "gopeed.server.username" . }}
+            - name: GOPEED_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gopeed.secretName" . }}
+                  key: username
+            {{- end }}
+            {{- if include "gopeed.server.password" . }}
+            - name: GOPEED_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gopeed.secretName" . }}
+                  key: password
+            {{- end }}
+            {{- if include "gopeed.server.apiToken" . }}
+            - name: GOPEED_APITOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gopeed.secretName" . }}
+                  key: apiToken
+            {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+          {{- with .Values.configureJob.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "gopeed.fullname" . }}-configure
+{{- end }}

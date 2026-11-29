@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gopeed.headlessName" . }}
+  labels:
+    {{- include "gopeed.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  clusterIP: None
+  publishNotReadyAddresses: true
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+    {{- $btPort := include "gopeed.bt.listenPort" . | int }}
+    {{- if gt $btPort 0 }}
+    - port: {{ $btPort }}
+      targetPort: bt-tcp
+      protocol: TCP
+      name: bt-tcp
+    - port: {{ $btPort }}
+      targetPort: bt-udp
+      protocol: UDP
+      name: bt-udp
+    {{- end }}
+  selector:
+    {{- include "gopeed.selectorLabels" . | nindent 4 }}

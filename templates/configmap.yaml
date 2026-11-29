@@ -1,0 +1,186 @@
+{{- if include "gopeed.configure.enabled" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gopeed.fullname" . }}-configure
+  labels:
+    {{- include "gopeed.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "5"
+    helm.sh/hook-delete-policy: before-hook-creation
+data:
+  download.json: {{ include "gopeed.downloadConfig" . | quote }}
+  {{- range $i, $ext := .Values.extensions }}
+  {{- if not $ext.url }}
+  {{- fail "every extensions[] entry needs a url" }}
+  {{- end }}
+  {{ printf "%02d.install.json" $i }}: {{ dict "url" (include "gopeed.extensionUrl" $ext) "devMode" ($ext.devMode | default false) "identity" ($ext.identity | default "") "name" ($ext.name | default (printf "ext-%d" $i)) | toJson | quote }}
+  {{- if $ext.settings }}
+  {{ printf "%02d.settings.json" $i }}: {{ $ext.settings | toJson | quote }}
+  {{- end }}
+  {{- end }}
+  configure.py: |
+    import json
+    import os
+    import time
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    from pathlib import Path
+
+    base = os.environ["GOPEED_URL"].rstrip("/")
+    user = os.environ.get("GOPEED_USERNAME", "")
+    password = os.environ.get("GOPEED_PASSWORD", "")
+    token = os.environ.get("GOPEED_APITOKEN", "")
+    fail_ext = os.environ.get("EXTENSIONS_FAIL_ON_ERROR", "true").lower() == "true"
+    attempts = int(os.environ.get("CONFIGURE_ATTEMPTS", "60"))
+    interval = int(os.environ.get("CONFIGURE_INTERVAL", "5"))
+
+
+    def request(method, path, body=None, timeout=60):
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(base + path, data=data, method=method)
+        if body is not None:
+            req.add_header("Content-Type", "application/json")
+        if token:
+            req.add_header("X-Api-Token", token)
+        if user:
+            cred = f"{user}:{password}".encode()
+            req.add_header(
+                "Authorization",
+                "Basic " + __import__("base64").b64encode(cred).decode(),
+            )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read().decode() or "{}"
+                return resp.status, json.loads(raw)
+        except urllib.error.HTTPError as exc:
+            raw = exc.read().decode() or "{}"
+            try:
+                parsed = json.loads(raw)
+            except json.JSONDecodeError:
+                parsed = {"code": exc.code, "msg": raw}
+            return exc.code, parsed
+
+
+    def ok(status, payload):
+        code = payload.get("code") if isinstance(payload, dict) else None
+        return status < 300 and code in (0, 0.0)
+
+
+    def deep_merge(dst, src):
+        for key, value in src.items():
+            if isinstance(value, dict) and isinstance(dst.get(key), dict):
+                deep_merge(dst[key], value)
+            else:
+                dst[key] = value
+        return dst
+
+
+    def norm_url(url):
+        url = (url or "").strip().rstrip("/")
+        base, sep, frag = url.partition("#")
+        if base.endswith(".git"):
+            base = base[: -len(".git")]
+        base = base.rstrip("/")
+        return f"{base}#{frag}" if sep else base
+
+
+    def install_url(ext):
+        repo = ext.get("repository") or {}
+        url = repo.get("url") or ""
+        directory = repo.get("directory") or ""
+        if directory:
+            url = url.rstrip("/") + "#" + directory.lstrip("/")
+        return norm_url(url)
+
+
+    ready = False
+    last_error = None
+    for _ in range(attempts):
+        try:
+            status, payload = request("GET", "/api/v1/info")
+            print(f"probe /api/v1/info -> {status}")
+            if status < 500:
+                ready = True
+                break
+        except Exception as exc:  # noqa: BLE001 - wait until the server accepts connections
+            last_error = exc
+            print(f"waiting for gopeed: {exc}")
+        time.sleep(interval)
+    if not ready:
+        raise SystemExit(f"gopeed did not become ready: {last_error}")
+
+    override_path = Path("/config/download.json")
+    override = {}
+    if override_path.is_file():
+        override = json.loads(override_path.read_text() or "{}")
+    if override:
+        status, current = request("GET", "/api/v1/config")
+        print(f"get config -> {status} code={current.get('code') if isinstance(current, dict) else None}")
+        if not ok(status, current):
+            raise SystemExit(f"get config failed: {status} {current}")
+        merged = deep_merge(current.get("data") or {}, override)
+        status, result = request("PUT", "/api/v1/config", merged)
+        print(f"put config -> {status} {result}")
+        if not ok(status, result):
+            raise SystemExit(f"put config failed: {status} {result}")
+
+    ext_dir = Path("/config")
+    for spec_file in sorted(ext_dir.glob("*.install.json")):
+        spec = json.loads(spec_file.read_text())
+        wanted = norm_url(spec["url"])
+        status, listed = request("GET", "/api/v1/extensions")
+        print(f"list extensions -> {status}")
+        if not ok(status, listed):
+            raise SystemExit(f"list extensions failed: {status} {listed}")
+        found = None
+        for ext in listed.get("data") or []:
+            current_url = install_url(ext)
+            identity = spec.get("identity") or ""
+            if current_url == wanted or (identity and ext.get("identity") == identity):
+                found = ext
+                break
+        identity = (found or {}).get("identity") or spec.get("identity") or ""
+        if found:
+            print(f"already installed {wanted} identity={identity}")
+        else:
+            status, result = request(
+                "POST",
+                "/api/v1/extensions",
+                {"url": spec["url"], "devMode": bool(spec.get("devMode", False))},
+            )
+            print(f"install {wanted} -> {status} {result}")
+            msg = str((result or {}).get("msg") or "")
+            already = any(word in msg.lower() for word in ("exist", "already", "duplicate"))
+            if ok(status, result):
+                data = result.get("data")
+                if isinstance(data, str) and data:
+                    identity = data
+            elif not already:
+                if fail_ext:
+                    raise SystemExit(f"install failed: {wanted} {status} {result}")
+                print(f"warning: continuing after failure to install {wanted}")
+                continue
+        settings_file = Path(str(spec_file).replace(".install.json", ".settings.json"))
+        if settings_file.is_file():
+            if not identity:
+                message = f"settings for {wanted} skipped: identity unknown"
+                if fail_ext:
+                    raise SystemExit(message)
+                print("warning:", message)
+                continue
+            settings = json.loads(settings_file.read_text() or "{}")
+            quoted = urllib.parse.quote(identity, safe="")
+            status, result = request(
+                "PUT",
+                f"/api/v1/extensions/{quoted}/settings",
+                {"settings": settings},
+            )
+            print(f"settings {identity} -> {status} {result}")
+            if not ok(status, result):
+                if fail_ext:
+                    raise SystemExit(f"settings failed: {identity} {status} {result}")
+                print(f"warning: continuing after settings failure for {identity}")
+{{- end }}
