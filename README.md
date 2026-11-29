@@ -180,7 +180,19 @@ btService:
   nodePort: 30881
 ```
 
-TCP and UDP both use that nodePort. The container listen port must be the same number.
+TCP and UDP both use that nodePort. The container listen port must be the same number. `nodePort` must be inside the cluster NodePort range, `30000-32767` by default. A port outside that range, such as `62082`, needs `hostNetwork: true` and `btService.enabled: false`. The pod then binds the listen port on the node directly.
+
+```yaml
+hostNetwork: true
+btService:
+  enabled: false
+download:
+  protocol:
+    bt:
+      listenPort: 62082
+```
+
+With `hostNetwork`, set `replicaCount: 1`. Two pods cannot bind the same host port. `dnsPolicy` defaults to `ClusterFirstWithHostNet` so the configure Job can still reach the Service.
 
 ## Extensions
 
@@ -250,3 +262,4 @@ The NFS volume's reclaim policy is `Retain`. Helm deletes the PersistentVolume o
 | `ingress.enabled` | `false` | Ingress for the web UI |
 | `httpRoute.enabled` | `false` | Gateway API HTTPRoute for the web UI |
 | `httpRoute.parentRefs` | `[]` | Gateways this route attaches to |
+| `hostNetwork` | `false` | Bind ports on the node; use for a listen port outside the NodePort range |

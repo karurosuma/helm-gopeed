@@ -23,6 +23,12 @@ podSecurityContext: {}
 
 securityContext: {}
 
+# Use the node's network namespace. Required to bind a BitTorrent port outside
+# the NodePort range (default 30000-32767), matching a hostNetwork qBittorrent pod.
+# Leave btService disabled; the listen port is already on the host.
+hostNetwork: false
+dnsPolicy: ""
+
 service:
   type: ClusterIP
   port: 9999
